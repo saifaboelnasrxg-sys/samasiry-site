@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<meta name="robots" content="noindex,nofollow"/>
+<title>تسجيل الدخول</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:#07101e;display:flex;align-items:center;justify-content:center;min-height:100vh;font-family:Arial,sans-serif;}
+.box{background:#0e1e35;border:1px solid #1e3a5f;border-radius:12px;padding:40px 32px;width:100%;max-width:380px;}
+h2{color:#c9a84c;text-align:center;margin-bottom:28px;font-size:1.3rem;}
+input{width:100%;padding:12px 14px;margin-bottom:16px;background:#07101e;border:1px solid #1e3a5f;border-radius:8px;color:#fff;font-size:1rem;outline:none;direction:ltr;}
+input:focus{border-color:#c9a84c;}
+button{width:100%;padding:13px;background:#c9a84c;border:none;border-radius:8px;color:#07101e;font-size:1rem;font-weight:bold;cursor:pointer;}
+button:hover{background:#e0bc6a;}
+button:disabled{opacity:.6;cursor:not-allowed;}
+.err{color:#ff6b6b;text-align:center;margin-top:14px;font-size:.9rem;min-height:20px;}
+.lr{display:none;margin:16px auto 0;width:36px;height:36px;border:3px solid #1e3a5f;border-top-color:#c9a84c;border-radius:50%;animation:spin .9s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+</style>
+</head>
+<body>
+<div class="box">
+  <h2>لوحة التحكم</h2>
+  <input type="email" id="em" placeholder="البريد الإلكتروني" autocomplete="email"/>
+  <input type="password" id="pw" placeholder="كلمة المرور" autocomplete="current-password"/>
+  <button id="loginBtn" onclick="login()">دخول</button>
+  <div class="lr" id="lr"></div>
+  <div class="err" id="err"></div>
+</div>
+
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
+import { getAuth, signInWithEmailAndPassword, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
+
+const app = initializeApp({
+  apiKey: "AIzaSyAaURPyQJdk5gLDYPa-H3el8pjjcXSK8p0",
+  authDomain: "smasiry.firebaseapp.com",
+  projectId: "smasiry",
+  storageBucket: "smasiry.firebasestorage.app",
+  messagingSenderId: "129539470534",
+  appId: "1:129539470534:web:62e66a0d45eff0f321d3c7"
+});
+
+const auth = getAuth(app);
+const WORKER_URL = 'https://wild-flower-2bc5.worker-x.workers.dev/';
+
+async function goToAdmin(user) {
+  try {
+    const token = await user.getIdToken(true);
+    const res = await fetch(WORKER_URL, {
+      method: 'GET',
+      headers: { 'Authorization': 'Bearer ' + token }
+    });
+    if (res.ok) {
+      const html = await res.text();
+      document.open();
+      document.write(html);
+      document.close();
+    } else {
+      document.getElementById('err').textContent = 'خطأ في التحقق (' + res.status + ')، حاول تاني';
+      document.getElementById('lr').style.display = 'none';
+      document.getElementById('loginBtn').disabled = false;
+    }
+  } catch(e) {
+    document.getElementById('err').textContent = 'حدث خطأ: ' + e.message;
+    document.getElementById('lr').style.display = 'none';
+    document.getElementById('loginBtn').disabled = false;
+  }
+}
+
+onAuthStateChanged(auth, (user) => {
+  if (user) {
+    document.getElementById('lr').style.display = 'block';
+    document.getElementById('loginBtn').disabled = true;
+    goToAdmin(user);
+  }
+});
+
+window.login = async function() {
+  const em  = document.getElementById('em').value.trim();
+  const pw  = document.getElementById('pw').value;
+  const err = document.getElementById('err');
+  const lr  = document.getElementById('lr');
+  const btn = document.getElementById('loginBtn');
+  if (!em || !pw) { err.textContent = 'أدخل البريد وكلمة المرور'; return; }
+  err.textContent = '';
+  lr.style.display = 'block';
+  btn.disabled = true;
+  try {
+    const cred = await signInWithEmailAndPassword(auth, em, pw);
+    await goToAdmin(cred.user);
+  } catch(e) {
+    lr.style.display = 'none';
+    btn.disabled = false;
+    err.textContent = 'البريد أو كلمة المرور غلط';
+  }
+};
+
+document.getElementById('pw').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') window.login();
+});
+</script>
+</body>
+</html>
